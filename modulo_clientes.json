@@ -1,0 +1,10 @@
+{
+  "modulo": "clientes",
+  "tabla": "clientes_t",
+  "campos": [
+    {"nombre": "id_cliente", "tipo": "SERIAL", "llave": "PRIMARY"},
+    {"nombre": "nombre", "tipo": "CHAR(50)", "requerido": true},
+    {"nombre": "telefono", "tipo": "CHAR(15)", "requerido": false},
+    {"nombre": "fecha_registro", "tipo": "DATE", "defecto": "TODAY"}
+  ]
+}
