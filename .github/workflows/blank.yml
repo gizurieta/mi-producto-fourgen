@@ -1,36 +1,35 @@
-# This is a basic workflow to help you get started with Actions
+name: CI Validacion de Codigo 4GL
 
-name: CI
-
-# Controls when the workflow will run
 on:
-  # Triggers the workflow on push or pull request events but only for the "main" branch
   push:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
 
-  # Allows you to run this workflow manually from the Actions tab
-  workflow_dispatch:
-
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
-  # This workflow contains a single job called "build"
-  build:
-    # The type of runner that the job will run on
+  test_4gl:
     runs-on: ubuntu-latest
 
-    # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
-      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-      - uses: actions/checkout@v4
+    # 1. Clonar el repositorio de GitHub
+    - name: Descargar codigo fuente
+      uses: actions/checkout@v4
 
-      # Runs a single command using the runners shell
-      - name: Run a one-line script
-        run: echo Hello, world!
+    # 2. Levantar el entorno Docker (Aubit4GL + Base de datos)
+    - name: Levantar Entorno de Pruebas
+      run: docker compose up -d
 
-      # Runs a set of commands using the runners shell
-      - name: Run a multi-line script
-        run: |
-          echo Add other actions to build,
-          echo test, and deploy your project.
+    # 3. Ejecutar el generador automático en Python
+    - name: Generar codigo .4gl desde JSON
+      run: |
+        docker compose exec -T aubit4gl python3 generador_4gl.py
+
+    # 4. Compilar el código generado usando Aubit4GL
+    - name: Compilar codigo con Aubit4GL (4glpc)
+      run: |
+        # Usamos '4glpc', el compilador oficial de Aubit4GL para generar el ejecutable binario
+        docker compose exec -T aubit4gl 4glpc clientes.4gl -o programa_clientes.exe
+
+    # 5. Apagar contenedores de manera limpia
+    - name: Apagar contenedores
+      run: docker compose down
