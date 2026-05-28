@@ -1,0 +1,63 @@
+python3 -c '
+with open("generador_4gl.py", "r") as f:
+    lineas = f.readlines()
+
+# Buscar el inicio y fin de la función fg_code antigua para removerla quirúrgicamente
+inicio = -1
+fin = -1
+for i, l in enumerate(lineas):
+    if "def fg_code" in l:
+        inicio = i
+    if "def fg_compile" in l and inicio != -1:
+        fin = i
+        break
+
+if inicio != -1 and fin != -1:
+    # 💡 REESCRITURA ATÓMICA DE FG_CODE CON EL TIPADO DE LONGITUD FIJA CORRECTO
+    nueva_funcion = [
+        "def fg_code(json_path):\n",
+        "    with open(json_path, \"r\") as f: data = json.load(f)\n",
+        "    modulo, tabla, campos = data[\"modulo\"], data[\"tabla\"], data[\"campos\"]\n",
+        "    pk_campo = next((c[\"nombre\"] for c in campos if c.get(\"llave\") == \"PRIMARY\"), campos[0][\"nombre\"])\n",
+        "    lista_campos = \", \".join([c[\"nombre\"] for c in campos])\n\n",
+        "    # 1. CONSTRUIR GLOBALS CON FORMATO ANSI VALIDO PARA AUBIT4GL\n",
+        "    glo = [\"GLOBALS\", \"    DEFINE g_status INTEGER\", \"    DEFINE g_int_flag INTEGER\", f\"    DEFINE r_{tabla} RECORD\"]\n",
+        "    for c in campos:\n",
+        "        tipo_raw = c[\"tipo\"].upper()\n",
+        "        if any(x in tipo_raw for x in [\"SERIAL\", \"INT\", \"INTEGER\"]): t4 = \"INTEGER\"\n",
+        "        elif \"DATE\" in tipo_raw: t4 = \"DATE\"\n",
+        "        elif \"VARCHAR\" in tipo_raw: t4 = \"VARCHAR(50)\"\n",
+        "        elif \"CHAR\" in tipo_raw: t4 = \"CHAR(20)\"\n",
+        "        else: t4 = tipo_raw\n",
+        "        glo.append(f\"        {c[\"nombre\"]} {t4},\")\n",
+        "    glo[-1] = glo[-1].rstrip(\",\")\n",
+        "    glo.extend([\"    END RECORD\", \"END GLOBALS\"])\n\n",
+        "    with open(\"globals.4gl\", \"w\") as f_g: f_g.write(\"\\n\".join(glo))\n",
+        "    m = [\"DATABASE pais_legacy\\n\", \"\\n\".join(glo), \"\", \"MAIN\", \"    DEFER INTERRUPT\", \"    OPTIONS KEYS INTERRUPT ON\", f\"    CALL menu_{modulo}()\", \"END MAIN\\n\", f\"FUNCTION menu_{modulo}()\", f\"    MENU \\\" MANTENIMIENTO DE {modulo.upper()} \\\"\", \"        COMMAND \\\"Agregar\\\" \\\"Insertar nuevo registro\\\"\", f\"            CALL insertar_{modulo}()\", \"        COMMAND \\\"Consultar\\\" \\\"Buscar Maestro\\\"\", f\"            CALL consultar_{modulo}()\", \"        COMMAND \\\"Salir\\\" \\\"Regresar\\\"\", \"            EXIT MENU\", \"    END MENU\", \"END FUNCTION\"]\n",
+        "    with open(\"main.4gl\", \"w\") as f_m: f_m.write(\"\\n\".join(m))\n",
+        "    h = [\"DATABASE pais_legacy\\n\", \"\\n\".join(glo), \"\", f\"FUNCTION insertar_{modulo}()\", f\"    OPEN FORM f_{modulo} FROM \\\"{modulo}\\\"\", f\"    DISPLAY FORM f_{modulo}\", \"    CALL inicializar_buffers_detalle()\", f\"    INPUT r_{tabla}.* WITHOUT DEFAULTS FROM {lista_campos}\"]\n",
+        "    for c in campos:\n",
+        "        if \"lookup\" in c:\n",
+        "            h.extend([\"        ON KEY (F5, CONTROL-B)\", f\"            IF INFIELD({c[\"nombre\"]}) THEN\", f\"                CALL ejecutar_zoom_{c[\"lookup\"][\"tabla\"]}() RETURNING r_{tabla}.{c[\"nombre\"]}\", f\"                DISPLAY r_{tabla}.{c[\"nombre\"]} TO formonly.{c[\"nombre\"]}\", \"            END IF\"])\n",
+        "    h.extend([\"    END INPUT\", \"    IF int_flag THEN\", \"        LET int_flag = 0\", f\"        CLOSE FORM f_{modulo}\", \"        RETURN\", \"    END IF\", \"    IF capturar_detalles_interactivo() THEN\", \"        CALL procesar_guardado_transaccional()\", \"    END IF\", f\"    CLOSE FORM f_{modulo}\", \"END FUNCTION\"]\n",
+        "    with open(\"header.4gl\", \"w\") as f_h: f_h.write(\"\\n\".join(h))\n",
+        "    d = [\"DATABASE pais_legacy\\n\", \"\\n\".join(glo), \"\", \"DEFINE t_linea RECORD\", \"    item_num INTEGER,\", \"    order_num INTEGER,\", \"    stock_num INTEGER,\", \"    manu_code CHAR(3),\", \"    cantidad INTEGER,\", \"    total_price DECIMAL(8,2)\", \"END RECORD\", \"DEFINE arr_detalles DYNAMIC ARRAY OF RECORD LIKE t_linea\", \"FUNCTION inicializar_buffers_detalle()\", \"    CALL arr_detalles.clear()\", \"END FUNCTION\\n\", f\"FUNCTION refrescar_vista_vinculada(p_id)\", \"    DEFINE l_id INTEGER\", \"    DEFINE r_linea RECORD LIKE t_linea\", \"    LET l_id = p_id\", \"    CALL arr_detalles.clear()\", \"    DECLARE cur_linked CURSOR FOR SELECT item_num, order_num, stock_num, manu_code, cantidad, total_price FROM items WHERE order_num = l_id ORDER BY item_num\", \"    OPEN cur_linked\", \"    WHILE 1\", \"        FETCH cur_linked INTO r_linea.*\", \"        IF status = 100 THEN EXIT WHILE END IF\", \"        CALL arr_detalles.appendElement()\", \"        LET arr_detalles[arr_detalles.getLength()].* = r_linea.*\", \"    END WHILE\", \"    CLOSE cur_linked\", \"END FUNCTION\\n\", f\"FUNCTION capturar_detalles_interactivo()\", \"    INPUT ARRAY arr_detalles WITHOUT DEFAULTS FROM s_detalles.*\", \"        BEFORE INSERT\", \"            DEFINE l_row INTEGER\", \"            LET l_row = arr_detalles.getCurrentRow()\", \"            LET arr_detalles[l_row].item_num = arr_detalles.getLength() + 1\", f\"            LET arr_detalles[l_row].order_num = r_{tabla}.{pk_campo}\", \"    END INPUT ARRAY\", \"    IF int_flag THEN LET int_flag = 0 RETURN 0 END IF\", \"    RETURN 1\", \"END FUNCTION\\n\", \"FUNCTION procesar_guardado_transaccional()\", \"    DEFINE i INTEGER\", \"    DEFINE r_linea RECORD LIKE t_linea\", \"    BEGIN WORK\", f\"    DELETE FROM items WHERE order_num = r_{tabla}.{pk_campo}\", \"    FOR i = 1 TO arr_detalles.getLength()\", \"        LET r_linea.* = arr_detalles[i].*\", \"        INSERT INTO items VALUES (r_linea.*)\", \"        IF status != 0 THEN ROLLBACK WORK ERROR \\\"Fallo transaccion de detalles.\\\" RETURN END IF\", \"    END FOR\", \"    COMMIT WORK\", \"    ERROR \\\"[FourGen MBD] Bache transaccional guardado con exito.\\\"\", \"END FUNCTION\"]\n",
+        "    with open(\"detail.4gl\", \"w\") as f_d: f_d.write(\"\\n\".join(d))\n",
+        "    mid = [\"DATABASE pais_legacy\\n\", \"\\n\".join(glo), \"\", f\"FUNCTION consultar_{modulo}()\", \"    DEFINE l_id INTEGER\", f\"    OPEN FORM f_{modulo} FROM \\\"{modulo}\\\"\", f\"    DISPLAY FORM f_{modulo}\", \"    PROMPT \\\"Ingrese la PK del Maestro a consultar: \\\" FOR l_id\", f\"    SELECT * INTO r_{tabla}.* FROM {tabla} WHERE {pk_campo} = l_id\", \"    IF status = 0 THEN\", f\"        CALL refrescar_vista_vinculada(l_id)\"]\n",
+        "    for c in campos: mid.append(f\"        DISPLAY r_{tabla}.{c[\'nombre\']} TO formonly.{c[\'nombre\']}\")\n",
+        "    mid.extend([\"        ERROR \\\"Maestro localizado y Vista Vinculada sincronizada. Presione una tecla.\\\"\", \"    ELSE\", \"        ERROR \\\"ERROR: Registro maestro no encontrado.\\\"\", \"    END IF\", f\"    CLOSE FORM f_{modulo}\", \"END FUNCTION\"])\n",
+        "    for c in campos:\n",
+        "        if \"lookup\" in c:\n",
+        "            lk = c[\"lookup\"]\n",
+        "            mid.extend([f\"FUNCTION ejecutar_zoom_{lk[\'tabla\']}()\", \"    DEFINE l_id CHAR(2)\", \"    DEFINE l_desc CHAR(15)\", \"    DEFINE l_sel INTEGER\", \"    LET l_sel = 0\", \"    OPEN WINDOW w_zoom AT 6, 12 WITH 10 ROWS, 50 COLUMNS ATTRIBUTE(BORDER)\", \"    OPEN FORM f_zoom FROM \\\"look_state\\\"\", \"    DISPLAY FORM f_zoom\", \"    DECLARE cur_zoom CURSOR FOR SELECT code, sname FROM state\", \"    OPEN cur_zoom\", \"    MENU \\\" ZOOM SELECCION DE ESTADO \\\"\", \"        COMMAND \\\"Siguiente\\\" \\\"Ver prox. registro\\\"\", \"            FETCH cur_zoom INTO l_id, l_desc\", \"            IF status = 100 THEN CLOSE cur_zoom OPEN cur_zoom FETCH cur_zoom INTO l_id, l_desc END IF\", \"            DISPLAY l_id TO formonly.code\", \"            DISPLAY l_desc TO formonly.sname\", \"        COMMAND \\\"Seleccionar\\\" \\\"Confirmar dato\\\"\", \"            LET l_sel = 1 EXIT MENU\", \"        COMMAND \\\"Cancelar\\\" \\\"Salir\\\"\", \"            LET l_id = \\\"  \\\" EXIT MENU\", \"    END MENU\", \"    CLOSE cur_zoom CLOSE FORM f_zoom CLOSE WINDOW w_zoom\", \"    IF l_sel = 1 THEN RETURN l_id ELSE RETURN \\\"  \\\" END IF\", \"END FUNCTION\"])\n",
+        "    with open(\"midlevel.4gl\", \"w\") as f_mid: f_mid.write(\"\\n\".join(mid))\n",
+        "    print(\"💎 [fg.code] Suite modular MBD exportada con variables globales corregidas.\")\n\n"
+    ]
+    
+    # Ensamblar el archivo final limpio
+    resultado = lineas[:inicio] + nueva_funcion + lineas[fin:]
+    with open("generador_4gl.py", "w") as f:
+        f.writelines(resultado)
+    print("🚀 [FourGen AI] Modificador de tipos VARCHAR reestructurado con éxito.")
+'
+

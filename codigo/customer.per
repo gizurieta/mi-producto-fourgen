@@ -1,0 +1,46 @@
+DATABASE formonly
+SCREEN
+{
+==================================================
+  MANTENIMIENTO DE CUSTOMER (Fourgen-AI)
+==================================================
+  Customer Num      : [f000            ]
+  Fname             : [f001            ]
+  Lname             : [f002            ]
+  Company           : [f003            ]
+  Address1          : [f004            ]
+  Address2          : [f005            ]
+  City              : [f006            ]
+  State             : [f007            ]
+  Zipcode           : [f008            ]
+  Phone             : [f009            ]
+
+--------------------------------------------------
+                        LÍNEAS / DETALLES
+--------------------------------------------------
+  Item Num      Order Num     Stock Num     Manu Code     Cantidad      Total Price   
+  [d000        ] [d001        ] [d002        ] [d003        ] [d004        ] [d005        ] 
+  [d000        ] [d001        ] [d002        ] [d003        ] [d004        ] [d005        ] 
+==================================================
+}
+ATTRIBUTES
+f000 = formonly.customer_num TYPE INTEGER, NOENTRY;
+f001 = formonly.fname TYPE VARCHAR, UPSHIFT;
+f002 = formonly.lname TYPE VARCHAR, UPSHIFT;
+f003 = formonly.company TYPE VARCHAR, UPSHIFT;
+f004 = formonly.address1 TYPE VARCHAR, UPSHIFT;
+f005 = formonly.address2 TYPE VARCHAR, UPSHIFT;
+f006 = formonly.city TYPE VARCHAR, UPSHIFT;
+f007 = formonly.state TYPE CHARACTER, UPSHIFT;
+f008 = formonly.zipcode TYPE CHARACTER, UPSHIFT;
+f009 = formonly.phone TYPE VARCHAR, UPSHIFT;
+d000 = formonly.item_num TYPE INTEGER;
+d001 = formonly.order_num TYPE INTEGER;
+d002 = formonly.stock_num TYPE INTEGER;
+d003 = formonly.manu_code TYPE CHARACTER, UPSHIFT;
+d004 = formonly.cantidad TYPE INTEGER;
+d005 = formonly.total_price TYPE NUMERIC;
+
+INSTRUCTIONS
+DELIMITERS "[]"
+SCREEN RECORD s_detalles (item_num, order_num, stock_num, manu_code, cantidad, total_price)

@@ -1,0 +1,95 @@
+{
+  "modulo": "customer",
+  "tabla_maestro": "customer",
+  "campos_maestro": [
+    {
+      "nombre": "customer_num",
+      "tipo": "INTEGER",
+      "llave": "PRIMARY",
+      "lookup": {
+        "tabla": "state",
+        "pk": "code"
+      }
+    },
+    {
+      "nombre": "fname",
+      "tipo": "VARCHAR",
+      "lookup": {
+        "tabla": "state",
+        "pk": "code"
+      }
+    },
+    {
+      "nombre": "lname",
+      "tipo": "VARCHAR",
+      "lookup": {
+        "tabla": "state",
+        "pk": "code"
+      }
+    },
+    {
+      "nombre": "company",
+      "tipo": "VARCHAR"
+    },
+    {
+      "nombre": "address1",
+      "tipo": "VARCHAR"
+    },
+    {
+      "nombre": "address2",
+      "tipo": "VARCHAR"
+    },
+    {
+      "nombre": "city",
+      "tipo": "VARCHAR",
+      "lookup": {
+        "tabla": "state",
+        "pk": "code"
+      }
+    },
+    {
+      "nombre": "state",
+      "tipo": "CHARACTER",
+      "lookup": {
+        "tabla": "state",
+        "pk": "code"
+      }
+    },
+    {
+      "nombre": "zipcode",
+      "tipo": "CHARACTER"
+    },
+    {
+      "nombre": "phone",
+      "tipo": "VARCHAR"
+    }
+  ],
+  "tabla_detalle": "items",
+  "campos_detalle": [
+    {
+      "nombre": "item_num",
+      "tipo": "INTEGER"
+    },
+    {
+      "nombre": "order_num",
+      "tipo": "INTEGER"
+    },
+    {
+      "nombre": "stock_num",
+      "tipo": "INTEGER"
+    },
+    {
+      "nombre": "manu_code",
+      "tipo": "CHARACTER"
+    },
+    {
+      "nombre": "cantidad",
+      "tipo": "INTEGER"
+    },
+    {
+      "nombre": "total_price",
+      "tipo": "NUMERIC"
+    }
+  ],
+  "fk_relacion": "order_num"
+}

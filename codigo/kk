@@ -1,0 +1,107 @@
+# 1. Limpiar versiones previas
+rm -f generador_4gl.py
+
+# 2. Encabezado, inicialización y Fase A (Pantalla .per principal)
+echo "import json" >> generador_4gl.py
+echo "def generar_producto_fourgen(json_path):" >> generador_4gl.py
+echo "    with open(json_path, 'r') as f: data = json.load(f)" >> generador_4gl.py
+echo "    modulo = data['modulo']" >> generador_4gl.py
+echo "    tabla = data['tabla']" >> generador_4gl.py
+echo "    campos = data['campos']" >> generador_4gl.py
+echo "    pk_campo = next((c['nombre'] for c in campos if c.get('llave') == 'PRIMARY'), campos[0]['nombre'])" >> generador_4gl.py
+echo "    lista_campos_pantalla = ', '.join([c['nombre'] for c in campos])" >> generador_4gl.py
+echo "    archivos_adicionales = {}" >> generador_4gl.py
+echo "    per_lineas = ['DATABASE formonly', 'SCREEN', '{', '==================================================', f'  MANTENIMIENTO DE {modulo.upper()} (Fourgen-AI)', '==================================================\n']" >> generador_4gl.py
+echo "    for i, c in enumerate(campos):" >> generador_4gl.py
+echo "        nombre_formateado = c['nombre'].replace('_', ' ').title()" >> generador_4gl.py
+echo "        largo_caja = min(int(''.join(filter(str.isdigit, c['tipo'].upper()))), 20) if 'CHAR' in c['tipo'].upper() else 10" >> generador_4gl.py
+echo "        hint = ' (F5)' if 'lookup' in c else ''" >> generador_4gl.py
+echo "        per_lineas.append(f'  {nombre_formateado:<18}: [f{i:03d}{\" \" * largo_caja}]{hint}')" >> generador_4gl.py
+echo "    per_lineas.extend(['\n==================================================', '}', '\nATTRIBUTES'])" >> generador_4gl.py
+echo "    for i, c in enumerate(campos):" >> generador_4gl.py
+echo "        tipo_4gl = 'INTEGER' if any(x in c['tipo'].upper() for x in ['SERIAL', 'INT']) else 'DATE' if 'DATE' in c['tipo'].upper() else c['tipo'].upper()" >> generador_4gl.py
+echo "        attr = f'f{i:03d} = formonly.{c[\"nombre\"]} TYPE {tipo_4gl}'" >> generador_4gl.py
+echo "        opciones = []" >> generador_4gl.py
+echo "        if c.get('llave') == 'PRIMARY' or 'SERIAL' in c['tipo'].upper(): opciones.append('NOENTRY')" >> generador_4gl.py
+echo "        if c.get('requerido'): opciones.append('REQUIRED')" >> generador_4gl.py
+echo "        if 'CHAR' in c['tipo'].upper(): opciones.append('UPSHIFT')" >> generador_4gl.py
+echo "        if opciones: attr += ', ' + ', '.join(opciones)" >> generador_4gl.py
+echo "        per_lineas.append(attr + ';')" >> generador_4gl.py
+echo "    per_lineas.extend(['\nINSTRUCTIONS', 'DELIMITERS \"[]\"'])" >> generador_4gl.py
+echo "    pantalla_principal_str = '\n'.join(per_lineas)" >> generador_4gl.py
+
+# 3. Fase B: Sub-pantallas Lookup (.per) para tablas satélites
+echo "    for c in campos:" >> generador_4gl.py
+echo "        if 'lookup' in c:" >> generador_4gl.py
+echo "            lk = c['lookup']; t_lk = lk['tabla']; pk_lk = lk['pk']; nombre_look_per = f'look_{t_lk}'" >> generador_4gl.py
+echo "            sub_per = ['DATABASE formonly', 'SCREEN', '{', '  [title                                     ]', '  --------------------------------------------', f'  Codigo {t_lk.replace(\"_t\",\"\").title()}: [f001  ]', '  Descripcion     : [f002                ]', '  --------------------------------------------', '  [msg                                       ]', '}', 'ATTRIBUTES', 'title = formonly.title TYPE CHAR, NOENTRY, REVERSE;', f'f001  = formonly.{pk_lk} TYPE INTEGER, NOENTRY;', 'f002  = formonly.descripcion TYPE CHAR, NOENTRY;', 'msg   = formonly.msg TYPE CHAR, NOENTRY;', 'INSTRUCTIONS', 'DELIMITERS \"[]\"']" >> generador_4gl.py
+echo "            with open(f'{nombre_look_per}.per', 'w') as flk: flk.write('\n'.join(sub_per))" >> generador_4gl.py
+echo "            archivos_adicionales[f'look_{t_lk}.per'] = '\n'.join(sub_per)" >> generador_4gl.py
+
+# 4. Fase C: Estructura base del Menú e Inserción (.4gl)
+echo "    lineas = ['DATABASE pais_legacy\n', 'MAIN', '    DEFER INTERRUPT', f'    CALL menu_{modulo}()', 'END MAIN\n', f'FUNCTION menu_{modulo}()', '    MENU \" MANTENIMIENTO DE ' + modulo.upper() + ' \"', '        COMMAND \"Agregar\" \"Insertar nuevo registro\"', f'            CALL insertar_{modulo}()', '        COMMAND \"Consultar\" \"Buscar registro por ID\"', f'            CALL consultar_{modulo}()', '        COMMAND \"Modificar\" \"Actualizar registro existente\"', f'            CALL modificar_{modulo}()', '        COMMAND \"Eliminar\" \"Borrar un registro fisico\"', f'            CALL eliminar_{modulo}()', '        COMMAND \"Salir\" \"Regresar al menu anterior\"', '            EXIT MENU', '    END MENU', 'END FUNCTION\n', f'FUNCTION insertar_{modulo}()']" >> generador_4gl.py
+echo "    lineas.append(f'    DEFINE r_{tabla} RECORD')" >> generador_4gl.py
+echo "    for c in campos:" >> generador_4gl.py
+echo "        tipo_local = 'INTEGER' if any(x in c['tipo'].upper() for x in ['SERIAL', 'INT']) else 'DATE' if 'DATE' in c['tipo'].upper() else c['tipo'].upper()" >> generador_4gl.py
+echo "        lineas.append(f'        {c[\"nombre\"]} {tipo_local},')" >> generador_4gl.py
+echo "    lineas[-1] = lineas[-1].rstrip(',')" >> generador_4gl.py
+echo "    lineas.append('    END RECORD')" >> generador_4gl.py
+echo "    for c in campos:" >> generador_4gl.py
+echo "        tipo_local = 'INTEGER' if any(x in c['tipo'].upper() for x in ['SERIAL', 'INT']) else 'DATE' if 'DATE' in c['tipo'].upper() else c['tipo'].upper()" >> generador_4gl.py
+echo "        lineas.append(f'    DEFINE {c[\"nombre\"]} {tipo_local}')" >> generador_4gl.py
+echo "    lineas.extend([f'    OPEN FORM f_{modulo} FROM \"{modulo}\"', f'    DISPLAY FORM f_{modulo}', '    ', f'    INPUT {lista_campos_pantalla} WITHOUT DEFAULTS FROM {lista_campos_pantalla}', '        ON KEY (F5, CONTROL-B)'])" >> generador_4gl.py
+echo "    for c in campos:" >> generador_4gl.py
+echo "        if 'lookup' in c:" >> generador_4gl.py
+echo "            lineas.extend([f'            IF INFIELD({c[\"nombre\"]}) THEN', f'                CALL lookup_{c[\"lookup\"][\"tabla\"]}() RETURNING {c[\"nombre\"]}', f'                DISPLAY {c[\"nombre\"]} TO formonly.{c[\"nombre\"]}', '            END IF'])" >> generador_4gl.py
+echo "    lineas.extend(['    END INPUT', '    IF int_flag THEN', '        LET int_flag = 0', f'        CLOSE FORM f_{modulo}', '        RETURN', '    END IF'])" >> generador_4gl.py
+echo "    for c in campos: lineas.append(f'    LET r_{tabla}.{c[\"nombre\"]} = {c[\"nombre\"]}')" >> generador_4gl.py
+echo "    lineas.extend([f'    INSERT INTO {tabla} VALUES (r_{tabla}.*)', '    IF status = 0 THEN', '        ERROR \"Registro guardado exitosamente. Presione una tecla.\"', '    ELSE', '        ERROR \"ERROR SQL al guardar: \", status, \". Presione una tecla.\"', '    END IF', f'    CLOSE FORM f_{modulo}', 'END FUNCTION\n'])" >> generador_4gl.py
+
+# 5. Fase C: Función de Consulta (.4gl)
+echo "    lineas.extend([f'FUNCTION consultar_{modulo}()', '    DEFINE l_id INTEGER', f'    DEFINE r_{tabla} RECORD'])" >> generador_4gl.py
+echo "    for c in campos:" >> generador_4gl.py
+echo "        tipo_local = 'INTEGER' if any(x in c['tipo'].upper() for x in ['SERIAL', 'INT']) else 'DATE' if 'DATE' in c['tipo'].upper() else c['tipo'].upper()" >> generador_4gl.py
+echo "        lineas.append(f'        {c[\"nombre\"]} {tipo_local},')" >> generador_4gl.py
+echo "    lineas[-1] = lineas[-1].rstrip(',')" >> generador_4gl.py
+echo "    lineas.append('    END RECORD')" >> generador_4gl.py
+echo "    lineas.extend([f'    OPEN FORM f_{modulo} FROM \"{modulo}\"', f'    DISPLAY FORM f_{modulo}', '    PROMPT \"Ingrese el ID a buscar: \" FOR l_id', f'    SELECT * INTO r_{tabla}.* FROM {tabla} WHERE {pk_campo} = l_id', '    IF status = 0 THEN'])" >> generador_4gl.py
+echo "    for c in campos: lineas.append(f'        DISPLAY r_{tabla}.{c[\"nombre\"]} TO formonly.{c[\"nombre\"]}')" >> generador_4gl.py
+echo "    lineas.extend(['        ERROR \"Registro localizado. Presione una tecla.\"', '    ELSE', '        ERROR \"ERROR: Registro no encontrado. Presione una tecla.\"', '    END IF', f'    CLOSE FORM f_{modulo}', 'END FUNCTION\n'])" >> generador_4gl.py
+
+# 6. Fase C: Función de Modificación UPDATE (.4gl)
+echo "    lineas.extend([f'FUNCTION modificar_{modulo}()', '    DEFINE l_id INTEGER', f'    DEFINE r_{tabla} RECORD'])" >> generador_4gl.py
+echo "    for c in campos:" >> generador_4gl.py
+echo "        tipo_local = 'INTEGER' if any(x in c['tipo'].upper() for x in ['SERIAL', 'INT']) else 'DATE' if 'DATE' in c['tipo'].upper() else c['tipo'].upper()" >> generador_4gl.py
+echo "        lineas.append(f'        {c[\"nombre\"]} {tipo_local},')" >> generador_4gl.py
+echo "    lineas[-1] = lineas[-1].rstrip(',')" >> generador_4gl.py
+echo "    lineas.append('    END RECORD')" >> generador_4gl.py
+echo "    for c in campos:" >> generador_4gl.py
+echo "        tipo_local = 'INTEGER' if any(x in c['tipo'].upper() for x in ['SERIAL', 'INT']) else 'DATE' if 'DATE' in c['tipo'].upper() else c['tipo'].upper()" >> generador_4gl.py
+echo "        lineas.append(f'    DEFINE {c[\"nombre\"]} {tipo_local}')" >> generador_4gl.py
+echo "    lineas.extend([f'    OPEN FORM f_{modulo} FROM \"{modulo}\"', f'    DISPLAY FORM f_{modulo}', '    PROMPT \"Ingrese el ID a MODIFICAR: \" FOR l_id', f'    SELECT * INTO r_{tabla}.* FROM {tabla} WHERE {pk_campo} = l_id', '    IF status = 0 THEN'])" >> generador_4gl.py
+echo "    for c in campos: lineas.append(f'        LET {c[\"nombre\"]} = r_{tabla}.{c[\"nombre\"]}')" >> generador_4gl.py
+echo "    for c in campos: lineas.append(f'        DISPLAY {c[\"nombre\"]} TO formonly.{c[\"nombre\"]}')" >> generador_4gl.py
+echo "    lineas.extend([f'        INPUT {lista_campos_pantToggle} WITHOUT DEFAULTS FROM {lista_campos_pantalla}', '            ON KEY (F5, CONTROL-B)'])" >> generador_4gl.py
+echo "    for c in campos:" >> generador_4gl.py
+echo "        if 'lookup' in c:" >> generador_4gl.py
+echo "            lineas.extend([f'                IF INFIELD({c["nombre"]}) THEN', f'                    CALL lookup_{c["lookup"]["tabla"]}() RETURNING {c["nombre"]}', f'                    DISPLAY {c["nombre"]} TO formonly.{c["nombre"]}', '                END IF'])" >> generador_4gl.pyecho "    lineas.extend(['        END INPUT', '        IF NOT int_flag THEN'])" >> generador_4gl.pyecho "    for c in campos: lineas.append(f'            LET r_{tabla}.{c["nombre"]} = {c["nombre"]}')" >> generador_4gl.pyecho "    set_clausula = ", ".join([f"{c['nombre']} = r_{tabla}.{c['nombre']}" for c in campos if c.get('llave') != 'PRIMARY' and 'SERIAL' not in c['tipo'].upper()])" >> generador_4gl.pyecho "    lineas.extend([f'            UPDATE {tabla} SET ' + set_clausula + f' WHERE {pk_campo} = r_{tabla}.{pk_campo}', '            IF status = 0 THEN', '                ERROR "Registro modificado con exito. Presione una tecla."', '            ELSE', '                ERROR "ERROR SQL al actualizar: ", status, ". Presione una tecla."', '            END IF', '        ELSE', '            LET int_flag = 0', '            ERROR "Operacion cancelada por el usuario. Presione una tecla."', '        END IF', '    ELSE', '        ERROR "ERROR: Registro no localizado para cambios. Presione una tecla."', '    END IF', f'    CLOSE FORM f_{modulo}', 'END FUNCTION\n'])" >> generador_4gl.py
+echo "    lineas.extend([f'FUNCTION eliminar_{modulo}()', '    DEFINE l_id INTEGER', '    DEFINE l_confirma CHAR(1)', f'    DEFINE r_{tabla} RECORD'])" >> generador_4gl.py
+echo "    for c in campos:" >> generador_4gl.py
+echo "        tipo_local = 'INTEGER' if any(x in c['tipo'].upper() for x in ['SERIAL', 'INT']) else 'DATE' if 'DATE' in c['tipo'].upper() else c['tipo'].upper()" >> generador_4gl.py
+echo "        lineas.append(f'        {c["nombre"]} {tipo_local},')" >> generador_4gl.py
+echo "    lineas[-1] = lineas[-1].rstrip(',')" >> generador_4gl.py
+echo "    lineas.append('    END RECORD')" >> generador_4gl.py
+echo "    lineas.extend([f'    OPEN FORM f_{modulo} FROM "{modulo}"', f'    DISPLAY FORM f_{modulo}', '    PROMPT "Ingrese el ID a ELIMINAR: " FOR l_id', f'    SELECT * INTO r_{tabla}.* FROM {tabla} WHERE {pk_campo} = l_id', '    IF status = 0 THEN'])" >> generador_4gl.py
+echo "    for c in campos: lineas.append(f'        DISPLAY r_{tabla}.{c["nombre"]} TO formonly.{c["nombre"]}')" >> generador_4gl.py
+echo "    lineas.extend(['        PROMPT "¿Esta seguro de borrar este registro? (S/N): " FOR l_confirma', '        IF l_confirma = "S" OR l_confirma = "s" THEN', f'            DELETE FROM {tabla} WHERE {pk_campo} = l_id', '            IF status = 0 THEN', '                ERROR "Registro eliminado fisicamente de la base de datos. Presione una tecla."', '            ELSE', '                ERROR "ERROR SQL al eliminar: ", status, ". Presione una tecla."', '            END IF', '        ELSE', '            ERROR "Eliminacion cancelada por el usuario. Presione una tecla."', '        END IF', '    ELSE', '        ERROR "ERROR: Registro no encontrado para baja. Presione una tecla."', '    END IF', f'    CLOSE FORM f_{modulo}', 'END FUNCTION\n'])" >> generador_4gl.py
+echo "    for c in campos:" >> generador_4gl.py
+echo "        if 'lookup' in c:" >> generador_4gl.py
+echo "            lk = c['lookup']; t_lk = lk['tabla']; pk_lk = lk['pk']" >> generador_4gl.py
+echo "            lineas.extend([f'FUNCTION lookup_{t_lk}()', '    DEFINE l_id INTEGER', '    DEFINE l_desc CHAR(50)', '    DEFINE l_seleccionado INTEGER', '    LET l_seleccionado = 0', '    OPEN WINDOW w_look AT 5, 10 WITH 10 ROWS, 50 COLUMNS ATTRIBUTE(BORDER)', f'    OPEN FORM f_look FROM "look_{t_lk}"', '    DISPLAY FORM f_look', '    DISPLAY " VENTANA DE AYUDA: SELECCION " TO formonly.title', '    DISPLAY " Use las opciones para buscar " TO formonly.msg', f'    DECLARE cur_look CURSOR FOR SELECT {pk_lk}, nombre_pais FROM {t_lk}', '    OPEN cur_look', '    MENU " COMPATIBILIDAD ZOOM (FOURGEN) "', '        COMMAND "Siguiente" "Ver el proximo registro disponible"', '            FETCH cur_look INTO l_id, l_desc', '            IF status = 100 THEN', '                ERROR "Fin de los registros. Reabriendo lista..."', '                CLOSE cur_look', '                OPEN cur_look', '                FETCH cur_look INTO l_id, l_desc', '            END IF', f'            DISPLAY l_id TO formonly.{pk_lk}', '            DISPLAY l_desc TO formonly.descripcion', '        COMMAND "Seleccionar" "Llevar este codigo al formulario principal"', '            LET l_seleccionado = 1', '            EXIT MENU', '        COMMAND "Cancelar" "Salir sin elegir nada"', '            LET l_id = 0', '            EXIT MENU', '    END MENU', '    CLOSE cur_look', '    CLOSE FORM f_look', '    CLOSE WINDOW w_look', '    IF l_seleccionado = 1 THEN', '        RETURN l_id', '    ELSE', '        RETURN 0', '    END IF', 'END FUNCTION'])" >> generador_4gl.py
+echo "    return pantalla_principal_str, '\n'.join(lineas), archivos_adicionales" >> generador_4gl.py
+echo "if name == 'main':" >> generador_4gl.py
+echo "    import os" >> generador_4gl.py
+echo "    if os.path.exists('modulo_clientes.json'):" >> generador_4gl.py
+echo "        p, l, extra = generar_producto_fourgen('modulo_clientes.json')" >> generador_4gl.py
+echo "        with open('clientes.per', 'w') as f: f.write(p)" >> generador_4gl.py
+echo "        with open('clientes.4gl', 'w') as f: f.write(l)" >> generador_4gl.py

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Modernizador Cloud Informix 4GL</title>
+    <link rel="stylesheet" href="https://jsdelivr.net" />
+    <script src="https://jsdelivr.net"></script>
+</head>
+<body style="background:#111217; margin:0; padding:20px; font-family:sans-serif;">
+    <div style="max-width:800px; margin:0 auto;">
+        <h1 style="color:#fff; font-size:20px; margin-bottom:5px;">Ecosistema Web Legacy 4GL</h1>
+        <p style="color:#888; font-size:12px; margin-top:0; margin-bottom:20px;">Costa Rica Pilot Market Engine</p>
+        <div id="terminal" style="border: 2px solid #333; border-radius:4px; padding:10px; background:#000;"></div>
+    </div>
+
+    <script>
+        const term = new Terminal({ cursorBlink: true, rows: 24, cols: 80 });
+        term.open(document.getElementById('terminal'));
+        
+        // Conexión dinámica automática al túnel proxy de GitHub Codespaces
+        const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const socket = new WebSocket(`${wsProtocol}//${window.location.host}`);
+        
+        socket.onmessage = (event) => {
+            term.write(event.data);
+        };
+        
+        term.onData(data => {
+            socket.send(data);
+        });
+    </script>
+</body>
+</html>
+

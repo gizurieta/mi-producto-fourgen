@@ -1,0 +1,17 @@
+DATABASE formonly
+SCREEN
+{
+  [title                                     ]
+  --------------------------------------------
+  Codigo Paises: [f001  ]
+  Descripcion     : [f002                ]
+  --------------------------------------------
+  [msg                                       ]
+}
+ATTRIBUTES
+title = formonly.title TYPE CHAR, NOENTRY, REVERSE;
+f001  = formonly.id_pais TYPE INTEGER, NOENTRY;
+f002  = formonly.descripcion TYPE CHAR, NOENTRY;
+msg   = formonly.msg TYPE CHAR, NOENTRY;
+INSTRUCTIONS
+DELIMITERS "[]"

@@ -1,7 +1,4 @@
-version: "3.3"
-
 services:
-  # El motor de base de datos que sustituye a Informix
   db_pruebas:
     image: postgres:15
     container_name: db_pruebas
@@ -12,17 +9,24 @@ services:
     ports:
       - "5432:5432"
 
-  # El entorno de compilación Aubit4GL
-  aubit4gl:
+  aubit_compiler:
     image: map7/aubit4gl:latest
-    container_name: aubit4gl
+    container_name: aubit_compiler
     stdin_open: true
     tty: true
+    # 👇 ESTE COMANDO INSTALARÁ TODO DE FORMA PERSISTENTE AL ARRANCAR EL DOCKER 👇
+    command: >
+      bash -c "apt-get update && 
+               apt-get install -y python3-pip && 
+               pip3 install streamlit && 
+               sleep infinity"
     depends_on:
       - db_pruebas
+    ports:
+      - "8501:8501"
     environment:
       - AUBITDIR=/opt/aubit4gl
-      - PATH=/opt/aubit4gl/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      - PATH=/opt/aubit4gl/bin:/usr/local/bin:/usr/bin:/bin
       - LD_LIBRARY_PATH=/opt/aubit4gl/lib
       - A4GL_UI=TUI
       - A4GL_SQLTYPE=pg8
@@ -34,3 +38,4 @@ services:
     volumes:
       - ./codigo:/workspace
     working_dir: /workspace
+

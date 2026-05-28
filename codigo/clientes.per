@@ -1,0 +1,23 @@
+DATABASE formonly
+SCREEN
+{
+==================================================
+  MANTENIMIENTO DE CLIENTES (Fourgen-AI)
+==================================================
+
+  Id Cliente        : [f000          ]
+  Nombre            : [f001                    ]
+  Telefono          : [f002               ]
+  Id Pais           : [f003          ] (F5)
+
+==================================================
+}
+
+ATTRIBUTES
+f000 = formonly.id_cliente TYPE INTEGER, NOENTRY;
+f001 = formonly.nombre TYPE CHAR(50), REQUIRED, UPSHIFT;
+f002 = formonly.telefono TYPE CHAR(15), UPSHIFT;
+f003 = formonly.id_pais TYPE INTEGER;
+
+INSTRUCTIONS
+DELIMITERS "[]"
